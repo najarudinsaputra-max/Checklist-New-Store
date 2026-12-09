@@ -3495,7 +3495,7 @@
         showToast("Anda tidak memiliki akses ke laporan ini.", "warning");
         return;
       }
-      if (ev?.statusDokumen === "Final") {
+      if (!canEditEvaluation(ev)) {
         showToast("Laporan berstatus FINAL dan terkunci, tidak dapat dibuka untuk diedit.", "warning");
         return;
       }
@@ -3618,6 +3618,8 @@
     // - DRAFT : laporan masih bisa dibuka & diedit, dan bisa disimpan Draft/Final
     // - FINAL : laporan terkunci, tidak bisa dibuka untuk diedit lagi (hanya lihat & cetak)
     function canEditEvaluation(ev) {
+      // Admin tetap bisa edit walaupun sudah Final; inspektor terkunci setelah Final
+      if (currentUser?.role === "admin") return Boolean(canViewEvaluation(ev));
       return Boolean(canViewEvaluation(ev) && ev.statusDokumen !== "Final");
     }
 
@@ -4416,7 +4418,7 @@
         }
 
         // Laporan Final terkunci
-        if (existingDoc && getDocStatus(existingDoc) === "Final") {
+        if (existingDoc && getDocStatus(existingDoc) === "Final" && currentUser?.role !== "admin") {
           showToast("Laporan sudah berstatus FINAL dan terkunci, tidak dapat diubah.", "warning");
           return;
         }
