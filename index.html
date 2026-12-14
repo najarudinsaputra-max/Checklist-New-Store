@@ -744,7 +744,7 @@
                       </div>
                       <div>
                         <div class="flex items-center justify-between mb-1">
-                          <label class="block text-xs font-bold text-slate-700">Koordinat (GPS Otomatis)</label>
+                          <label class="block text-xs font-bold text-slate-700">Koordinat (GPS Otomatis) <span class="text-red-600">*</span></label>
                           <span id="gps-status-badge" class="text-[10px] font-semibold text-slate-400">Menunggu GPS...</span>
                         </div>
                         <div class="flex gap-2">
@@ -906,7 +906,7 @@
                       <!-- Membuat -->
                       <div class="p-3 border border-slate-200 rounded-xl bg-slate-50/70 space-y-2">
                         <div class="flex items-center justify-between">
-                          <label class="text-xs font-extrabold text-slate-800 uppercase">Membuat</label>
+                          <label class="text-xs font-extrabold text-slate-800 uppercase">Membuat <span class="text-red-600">*</span></label>
                           <button type="button" data-clear-sig="membuat" class="text-[10px] font-bold text-red-600 hover:underline flex items-center gap-0.5">
                             <i data-lucide="eraser" class="w-3 h-3"></i> Hapus TTD
                           </button>
@@ -915,7 +915,7 @@
                           <img id="sig-preview-membuat" alt="TTD Membuat" class="hidden pointer-events-none absolute inset-0 w-full h-full object-contain bg-white z-10 p-1" />
                           <canvas id="sig-canvas-membuat" width="300" height="120" class="sig-canvas w-full h-28 block"></canvas>
                         </div>
-                        <input id="f-membuat" type="text" placeholder="Nama Pembuat / Inspektor" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-center font-semibold" />
+                        <input id="f-membuat" type="text" placeholder="Nama Pembuat (wajib diisi)" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-center font-semibold" />
                       </div>
                     </div>
                   </div>
@@ -3189,7 +3189,40 @@
       if (saveFinalBtn) saveFinalBtn.classList.toggle("hidden", !showSaveButtons);
     }
 
-    // Pindah halaman: Nama Inspektor wajib diisi dulu sebelum lanjut ke halaman 2/5 dan seterusnya
+    // Validasi Koordinat (Halaman 1/5) - wajib diisi
+    function validateKoordinatWajib() {
+      const el = document.getElementById("f-koordinat");
+      if (el && !el.value.trim()) {
+        showToast("Koordinat wajib diisi. Aktifkan GPS atau isi koordinat secara manual.", "warning");
+        goToStep(1);
+        el.focus();
+        return false;
+      }
+      return true;
+    }
+
+    // Validasi TTD & nama "Membuat" (Halaman 4/5) - wajib diisi oleh user
+    function validateMembuatWajib() {
+      const nameEl = document.getElementById("f-membuat");
+      if (nameEl && !nameEl.value.trim()) {
+        showToast("Nama pada kolom Membuat wajib diisi.", "warning");
+        goToStep(4);
+        nameEl.focus();
+        return false;
+      }
+      const pad = sigPads.membuat;
+      const hasSignature = Boolean(pad && pad.hasStrokes);
+      if (!hasSignature) {
+        showToast("Tanda tangan pada kolom Membuat wajib diisi.", "warning");
+        goToStep(4);
+        document.getElementById("sig-canvas-membuat")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return false;
+      }
+      return true;
+    }
+
+    // Pindah halaman: Nama Inspektor & Koordinat wajib diisi dulu sebelum lanjut ke halaman berikutnya;
+    // TTD + nama "Membuat" wajib diisi sebelum masuk ke halaman 5/5
     function requestStep(targetStep) {
       if (targetStep > 1) {
         const nameEl = document.getElementById("f-namaInspektor");
@@ -3199,7 +3232,9 @@
           nameEl.focus();
           return;
         }
+        if (!validateKoordinatWajib()) return;
       }
+      if (targetStep >= 5 && !validateMembuatWajib()) return;
       goToStep(targetStep);
     }
 
@@ -3249,7 +3284,7 @@
       if (currentUser) {
         document.getElementById("f-namaInspektor").value = "";
         document.getElementById("f-jabatan").value = currentUser.jabatan || "";
-        document.getElementById("f-membuat").value = currentUser.nama || "";
+        document.getElementById("f-membuat").value = ""; // dikosongkan: wajib diisi manual oleh user
       }
 
       document.querySelectorAll(".eval-box").forEach((b) => {
@@ -4399,7 +4434,8 @@
           { id: "f-jabatan", label: "Jabatan" },
           { id: "f-namaGedung", label: "Nama Gedung" },
           { id: "f-codeSite", label: "Code Site" },
-          { id: "f-alamat", label: "Alamat / Lokasi" }
+          { id: "f-alamat", label: "Alamat / Lokasi" },
+          { id: "f-koordinat", label: "Koordinat" }
         ];
         const missingField = requiredStep1.find((f) => !document.getElementById(f.id)?.value.trim());
         if (missingField) {
@@ -4408,6 +4444,9 @@
           document.getElementById(missingField.id)?.focus();
           return;
         }
+
+        // Nama + Tanda Tangan "Membuat" wajib diisi sebelum disimpan (Draft maupun Final)
+        if (!validateMembuatWajib()) return;
 
         const editId = document.getElementById("eval-edit-id").value;
         const existingDoc = editId ? evaluationsCache.find((x) => x.id === editId) : null;
